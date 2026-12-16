@@ -40,3 +40,8 @@ WEAKNESS_TAGS = [
     "Sentence structure",
     "Tone and register",
 ]
+
+# ---- Analytics ----
+# Essays with a total at or below this mark are flagged as at risk. Keep in sync
+# with AT_RISK_MAX in frontend/src/options.js.
+AT_RISK_MAX = 17

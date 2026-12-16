@@ -23,7 +23,8 @@ export const FORMATS = [
 ];
 
 // Essays with a total at or below this mark (out of 30) are flagged as at risk,
-// on both the essay marking and analytics pages
+// on both the essay marking and analytics pages. Keep in sync with AT_RISK_MAX
+// in backend/config.py.
 export const AT_RISK_MAX = 17;
 
 // Marking method used unless the teacher changes it under "Marking method".

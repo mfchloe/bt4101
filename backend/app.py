@@ -5,6 +5,7 @@ from flask_cors import CORS
 
 from config import UPLOAD_DIR
 from db import init_db
+from routes.analytics import analytics_bp
 from routes.generator import generator_bp
 from routes.library import library_bp
 from routes.marking import marking_bp
@@ -19,6 +20,7 @@ init_db()
 app.register_blueprint(library_bp)
 app.register_blueprint(generator_bp)
 app.register_blueprint(marking_bp)
+app.register_blueprint(analytics_bp)
 
 
 @app.route("/health")

@@ -124,6 +124,7 @@ def generate():
 def regenerate_section():
     material = request.form.get("currentMaterial", "")
     section_title = request.form.get("sectionTitle", "").strip()
+    change = request.form.get("sectionInstructions", "").strip()
     if not material or not section_title:
         return {"error": "Missing material or section title"}, 400
 
@@ -137,6 +138,7 @@ def regenerate_section():
         content = generator.regenerate_section(
             **params, material=material, section_title=section_title,
             chunks=chunks, filenames=filenames, session_files=session_files,
+            change=change,
         )
     except Exception as e:
         return {"error": f"Regeneration failed: {e}"}, 502

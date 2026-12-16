@@ -136,11 +136,11 @@ export default function ContentGenerator() {
   /*
    * Regenerate a single section.
    *
-   * Sends the whole material (including the teacher's edits) and the
-   * section title; Flask rewrites only that section and returns the
-   * full material with it replaced.
+   * Sends the whole material (including the teacher's edits), the section
+   * title and the teacher's optional request for how to change it; Flask
+   * rewrites only that section and returns the full material with it replaced.
    */
-  const handleRegenerateSection = async (sectionTitle, index) => {
+  const handleRegenerateSection = async (sectionTitle, index, change = "") => {
     if (!generatedMaterial) return;
 
     setError("");
@@ -151,6 +151,7 @@ export default function ContentGenerator() {
       const formData = buildFormData();
       formData.append("sectionTitle", sectionTitle);
       formData.append("currentMaterial", generatedMaterial);
+      formData.append("sectionInstructions", change);
 
       const response = await fetch(
         `${API_BASE_URL}/api/lesson/regenerate-section`,
@@ -519,7 +520,9 @@ export default function ContentGenerator() {
                       setEditingIndex(editingIndex === index ? null : index)
                     }
                     onChange={(body) => updateSection(index, body)}
-                    onRegenerate={() => handleRegenerateSection(section.title, index)}
+                    onRegenerate={(change) =>
+                      handleRegenerateSection(section.title, index, change)
+                    }
                     regenerating={regeneratingIndex === index}
                     regenerateDisabled={regeneratingIndex !== null}
                     pageBreakBefore={index === teacherStart && index > 0}

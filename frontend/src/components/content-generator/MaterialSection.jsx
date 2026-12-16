@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Check, Pencil, RefreshCw } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
@@ -29,6 +30,16 @@ export default function MaterialSection({
   regenerateDisabled = false,
   pageBreakBefore = false,
 }) {
+  // Box where the teacher says how the section should change before regenerating
+  const [asking, setAsking] = useState(false);
+  const [change, setChange] = useState("");
+
+  const submitRegenerate = () => {
+    onRegenerate(change.trim());
+    setAsking(false);
+    setChange("");
+  };
+
   return (
     <section
       className={`group mb-7 break-inside-avoid-page last:mb-0 ${
@@ -55,7 +66,7 @@ export default function MaterialSection({
         <div
           data-no-print
           className={`ml-auto flex shrink-0 gap-1 transition-opacity focus-within:opacity-100 group-hover:opacity-100 ${
-            editing || regenerating ? "opacity-100" : "opacity-0"
+            editing || regenerating || asking ? "opacity-100" : "opacity-0"
           }`}
         >
           <button onClick={onToggleEdit} disabled={regenerating} className={ACTION}>
@@ -65,7 +76,7 @@ export default function MaterialSection({
 
           {onRegenerate && (
             <button
-              onClick={onRegenerate}
+              onClick={() => setAsking(!asking)}
               disabled={regenerateDisabled}
               title="Regenerate this section"
               className={ACTION}
@@ -76,6 +87,52 @@ export default function MaterialSection({
           )}
         </div>
       </div>
+
+      {asking && !regenerating && (
+        <div
+          data-no-print
+          className="mt-2 rounded-lg border border-teal-200 bg-teal-50/40 p-3"
+        >
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
+            How should this section change? (optional)
+          </label>
+          <textarea
+            rows={2}
+            value={change}
+            onChange={(e) => setChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submitRegenerate();
+              }
+              if (e.key === "Escape") setAsking(false);
+            }}
+            autoFocus
+            placeholder="e.g. Make the questions easier, add two more vocabulary words, use a sports example"
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-teal-400"
+          />
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">
+              Leave blank for a fresh version.
+            </p>
+            <div className="flex gap-1">
+              <button
+                onClick={() => setAsking(false)}
+                className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={submitRegenerate}
+                disabled={regenerateDisabled}
+                className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+              >
+                <RefreshCw size={13} /> Regenerate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editing ? (
         <textarea

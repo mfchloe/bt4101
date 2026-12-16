@@ -170,11 +170,30 @@ export default function EssayReview({ result, backLabel, onBack, onRetryFailed }
 
   const saveEdit = () => {
     const { isNew, ...rest } = draft;
-    const saved = {
-      ...rest,
+    const fields = {
+      type: draft.type,
       quote: draft.quote.trim(),
       suggestion: draft.suggestion.trim(),
       comment: draft.comment.trim(),
+    };
+
+    // Saving without changing anything keeps the comment as it was
+    if (!isNew) {
+      const original = current.annotations.find((a) => a.id === editingId);
+      const unchanged =
+        original &&
+        Object.keys(fields).every(
+          (key) => (original[key] ?? "").trim() === fields[key],
+        );
+      if (unchanged) {
+        cancelEdit();
+        return;
+      }
+    }
+
+    const saved = {
+      ...rest,
+      ...fields,
       ...(isNew ? { teacherAdded: true } : { edited: true }),
     };
     updateCurrent({

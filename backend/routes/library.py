@@ -1,7 +1,7 @@
 import os
 import uuid
 
-from flask import Blueprint, request
+from flask import Blueprint, request, send_file
 from werkzeug.utils import secure_filename
 
 from config import DOC_TYPES, EMBEDDED_DOC_TYPES, FORMATS, SBB_LEVELS, THEMES, UPLOAD_DIR
@@ -88,6 +88,44 @@ def list_files():
                FROM library_files ORDER BY uploaded_at DESC"""
         ).fetchall()
     return {"files": [dict(row) for row in rows]}
+
+def _stored_file(file_id):
+    """The library row for a file, or None if it or its stored copy is gone."""
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT filename, stored_path FROM library_files WHERE id = ?", (file_id,)
+        ).fetchone()
+    if row is None or not os.path.exists(row["stored_path"]):
+        return None
+    return row
+
+
+# GET /api/library/files/<file_id>/content - the original file, for preview
+# (shown in the browser) or download (?download=1)
+@library_bp.route("/files/<int:file_id>/content")
+def file_content(file_id):
+    row = _stored_file(file_id)
+    if row is None:
+        return {"error": "File not found"}, 404
+    return send_file(
+        row["stored_path"],
+        as_attachment=request.args.get("download") == "1",
+        download_name=row["filename"],
+    )
+
+
+# GET /api/library/files/<file_id>/text - the file's text, to preview files the
+# browser can't show itself (Word, PowerPoint)
+@library_bp.route("/files/<int:file_id>/text")
+def file_text(file_id):
+    row = _stored_file(file_id)
+    if row is None:
+        return {"error": "File not found"}, 404
+    try:
+        return {"text": extract_text(row["stored_path"])}
+    except Exception as e:
+        return {"error": f"Could not read file: {e}"}, 500
+
 
 # DELETE /api/library/files/<file_id> - delete a file and its chunks
 @library_bp.route("/files/<int:file_id>", methods=["DELETE"])

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import UploadFileModal from "../components/UploadFileModal";
 import RubricEditor from "../components/RubricEditor";
+import FilePreview from "../components/FilePreview";
 import PageHeader from "../components/PageHeader";
 import { API_URL } from "../api";
 import { FORMATS, SBB_LEVELS, THEMES } from "../options";
@@ -73,6 +74,7 @@ export default function FileLibrary({ folder, onFolderChange, onOpenBatch }) {
   };
   const [showUpload, setShowUpload] = useState(false);
   const [rubricFile, setRubricFile] = useState(null); // rubric open in the band editor
+  const [previewFile, setPreviewFile] = useState(null); // file open in the preview
 
   const loadFiles = () => fetchFiles().then(setFiles);
 
@@ -324,10 +326,16 @@ export default function FileLibrary({ folder, onFolderChange, onOpenBatch }) {
                 key={file.id}
                 className="group flex items-center gap-3 px-4 py-3 hover:bg-slate-50"
               >
-                <FileText size={18} className="shrink-0 text-slate-400" />
-                <p className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">
-                  {file.filename}
-                </p>
+                <button
+                  onClick={() => setPreviewFile(file)}
+                  title="Preview"
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <FileText size={18} className="shrink-0 text-slate-400" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800 group-hover:text-teal-700">
+                    {file.filename}
+                  </span>
+                </button>
                 {[file.sbb, file.theme, file.format].filter(Boolean).map((tag) => (
                   <span
                     key={tag}
@@ -362,6 +370,10 @@ export default function FileLibrary({ folder, onFolderChange, onOpenBatch }) {
           onClose={() => setShowUpload(false)}
           onUpload={handleUploaded}
         />
+      )}
+
+      {previewFile && (
+        <FilePreview file={previewFile} onClose={() => setPreviewFile(null)} />
       )}
 
       {rubricFile && (

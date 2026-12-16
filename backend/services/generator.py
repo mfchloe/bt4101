@@ -255,7 +255,13 @@ Rewrite only the section titled "{section}". Keep it consistent with the rest of
 {style}
 Output only the new body of that section in Markdown, without its "## {section}" heading and without any ## headings.
 
-{instructions}"""
+{instructions}{change}"""
+
+# Added to SECTION_PROMPT when the teacher says how the section should change
+SECTION_CHANGE_BLOCK = """
+
+The teacher asked for this change to the "{section}" section. Follow it exactly, even where it conflicts with anything above (for example the length):
+{change}"""
 
 
 SHORTEN_PROMPT = """You are helping a Singapore secondary school English teacher prepare teaching material.
@@ -464,8 +470,11 @@ def generate(band, material_type, format, theme, instructions, chunks, filenames
 
 
 def regenerate_section(band, material_type, format, theme, instructions,
-                       material, section_title, chunks, filenames, session_files):
-    """Return the material with one section rewritten, or None if the section isn't found."""
+                       material, section_title, chunks, filenames, session_files,
+                       change=""):
+    """Return the material with one section rewritten, or None if the section isn't found.
+
+    change is the teacher's optional request for how to rewrite it."""
     preamble, sections = split_sections(material)
     match = next((s for s in sections if s[0] == section_title), None)
     if match is None:
@@ -478,6 +487,7 @@ def regenerate_section(band, material_type, format, theme, instructions,
         section=section_title,
         style=STYLE_RULES,
         instructions=INSTRUCTIONS_BLOCK.format(instructions=instructions or "(none)"),
+        change=SECTION_CHANGE_BLOCK.format(section=section_title, change=change) if change else "",
     )
     # Drop any heading the LLM repeats, so the section count stays the same.
     # Only the new section is proofread; the rest may hold the teacher's own edits.

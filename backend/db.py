@@ -155,3 +155,9 @@ def init_db():
         ]:
             if name not in columns:
                 conn.execute(f"ALTER TABLE assignments ADD COLUMN {name} {definition}")
+        # Teacher's marks for a model essay (NULL for other files, and for model
+        # essays uploaded before marks were asked for)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(library_files)")}
+        for name in ("content_mark", "language_mark"):
+            if name not in columns:
+                conn.execute(f"ALTER TABLE library_files ADD COLUMN {name} INTEGER")

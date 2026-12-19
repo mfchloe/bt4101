@@ -4,13 +4,30 @@ import uuid
 from flask import Blueprint, request, send_file
 from werkzeug.utils import secure_filename
 
-from config import DOC_TYPES, EMBEDDED_DOC_TYPES, FORMATS, SBB_LEVELS, THEMES, UPLOAD_DIR
+from config import (DOC_TYPES, EMBEDDED_DOC_TYPES, FORMATS, MODEL_ESSAY_MAX, SBB_LEVELS,
+                    THEMES, UPLOAD_DIR)
 from db import get_conn
 from services import vector_store
 from services.extract import ALLOWED_EXTENSIONS, chunk_text, extract_text
 from services.rubric import extract_rubric_bands, validate_bands
 
 library_bp = Blueprint("library", __name__, url_prefix="/api/library")
+
+
+def parse_marks(form):
+    """Read a model essay's Content and Language marks; returns (content, language)
+    or raises ValueError with a message for the teacher."""
+    marks = []
+    for criterion, max_mark in MODEL_ESSAY_MAX.items():
+        value = str(form.get(f"{criterion.lower()}Mark", "")).strip()
+        try:
+            mark = int(value)
+        except ValueError:
+            raise ValueError(f"Enter the model essay's {criterion} mark (0 to {max_mark})")
+        if not 0 <= mark <= max_mark:
+            raise ValueError(f"{criterion} mark must be between 0 and {max_mark}")
+        marks.append(mark)
+    return tuple(marks)
 
 
 # POST /api/library/upload - upload a file, extract text, chunk it, and embed it
@@ -37,6 +54,13 @@ def upload_file():
     if ext not in ALLOWED_EXTENSIONS:
         return {"error": f"Unsupported file type: {ext}"}, 400
 
+    content_mark = language_mark = None
+    if doc_type == "Model essay":
+        try:
+            content_mark, language_mark = parse_marks(request.form)
+        except ValueError as e:
+            return {"error": str(e)}, 400
+
     # 1. Save the original file to disk (uuid prefix avoids name clashes).
     # The extension is added back separately because secure_filename strips
     # non-ASCII names, e.g. "作文.docx" becomes "docx".
@@ -60,9 +84,11 @@ def upload_file():
     with get_conn() as conn:
         cur = conn.execute(
             """INSERT INTO library_files
-               (filename, stored_path, doc_type, sbb, theme, format, num_chunks)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (file.filename, stored_path, doc_type, sbb, theme, format, num_chunks),
+               (filename, stored_path, doc_type, sbb, theme, format, num_chunks,
+                content_mark, language_mark)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (file.filename, stored_path, doc_type, sbb, theme, format, num_chunks,
+             content_mark, language_mark),
         )
         file_id = cur.lastrowid
 
@@ -84,7 +110,8 @@ def upload_file():
 def list_files():
     with get_conn() as conn:
         rows = conn.execute(
-            """SELECT id, filename, doc_type, sbb, theme, format, num_chunks, uploaded_at
+            """SELECT id, filename, doc_type, sbb, theme, format, num_chunks, uploaded_at,
+                      content_mark, language_mark
                FROM library_files ORDER BY uploaded_at DESC"""
         ).fetchall()
     return {"files": [dict(row) for row in rows]}
@@ -125,6 +152,24 @@ def file_text(file_id):
         return {"text": extract_text(row["stored_path"])}
     except Exception as e:
         return {"error": f"Could not read file: {e}"}, 500
+
+
+# PUT /api/library/files/<file_id>/marks - set a model essay's marks
+@library_bp.route("/files/<int:file_id>/marks", methods=["PUT"])
+def save_marks(file_id):
+    try:
+        content_mark, language_mark = parse_marks(request.get_json(silent=True) or {})
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE library_files SET content_mark = ?, language_mark = ?
+               WHERE id = ? AND doc_type = 'Model essay'""",
+            (content_mark, language_mark, file_id),
+        )
+    if cur.rowcount == 0:
+        return {"error": "Model essay not found"}, 404
+    return {"id": file_id, "content_mark": content_mark, "language_mark": language_mark}
 
 
 # DELETE /api/library/files/<file_id> - delete a file and its chunks

@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import ResizeHandle from "../ResizeHandle";
 import { API_URL } from "../../api";
-import { AT_RISK_MAX } from "../../options";
+import { AT_RISK_MAX, MODEL_ESSAY_MAX } from "../../options";
 import useResizableWidth from "../../hooks/useResizableWidth";
 import { exportBatchZip, exportEssayPdf } from "./exportFeedback";
 import {
@@ -852,15 +852,24 @@ export default function EssayReview({ result, backLabel, onBack, onRetryFailed }
                   </p>
                   {current.run.modelEssays.length > 0 ? (
                     <div className="space-y-1">
-                      {current.run.modelEssays.map((name) => (
+                      {current.run.modelEssays.map(({ name, marks }) => (
                         <div
                           key={name}
                           className="flex items-center gap-2 text-sm text-slate-600"
                         >
                           <Paperclip size={13} className="shrink-0 text-slate-400" />
                           <span className="min-w-0 truncate">{name}</span>
-                          <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
-                            Model essay
+                          <span
+                            title={
+                              marks
+                                ? `Content ${marks.Content}, Language ${marks.Language}`
+                                : "No marks given"
+                            }
+                            className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700"
+                          >
+                            {marks
+                              ? `${marks.Content + marks.Language}/${MODEL_ESSAY_MAX.Content + MODEL_ESSAY_MAX.Language}`
+                              : "No marks"}
                           </span>
                         </div>
                       ))}

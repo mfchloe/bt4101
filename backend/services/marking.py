@@ -13,7 +13,7 @@ used for every essay in the batch.
 import json
 import time
 
-from config import WEAKNESS_TAGS
+from config import MODEL_ESSAY_MAX, WEAKNESS_TAGS
 from db import get_conn
 from services import vector_store
 from services.extract import extract_text
@@ -167,12 +167,35 @@ def _validate_annotations(data):
 
 # ---------- Model essays (factor 2) ----------
 
-def find_model_essays(question, format, theme, band):
-    """Return [{file_id, filename, text}] for up to 3 matching model essays.
+def _total(essay):
+    """A model essay's total mark, or None if the teacher hasn't given its marks."""
+    marks = essay["marks"]
+    return sum(marks.values()) if marks else None
 
-    Chunks are retrieved with metadata filters, grouped by file, and each
-    file's full text is loaded so an essay is never shown in fragments.
-    If nothing matches, the theme filter is relaxed once.
+
+def _spread(essays):
+    """Pick up to MAX_MODEL_ESSAYS essays (given most relevant first) that span
+    the range of marks: the strongest, the weakest and the one nearest the
+    middle, so marking sees what a good, average and weak essay look like.
+    Essays without marks only fill the remaining places. Strongest first."""
+    marked = sorted((e for e in essays if e["marks"]), key=_total, reverse=True)
+    if len(marked) > MAX_MODEL_ESSAYS:
+        best, worst = marked[0], marked[-1]
+        middle_mark = (_total(best) + _total(worst)) / 2
+        middle = min(marked[1:-1], key=lambda e: abs(_total(e) - middle_mark))
+        marked = [best, middle, worst]
+    unmarked = [e for e in essays if not e["marks"]]
+    return (marked + unmarked)[:MAX_MODEL_ESSAYS]
+
+
+def find_model_essays(question, format, theme, band):
+    """Return [{file_id, filename, text, marks}] for up to 3 matching model essays.
+
+    Chunks are retrieved with metadata filters and grouped by file. From the
+    matching files, essays are chosen to span the teacher's marks (see _spread),
+    and each one's full text is loaded so an essay is never shown in fragments.
+    If nothing matches, the theme filter is relaxed once. marks is
+    {"Content": 8, "Language": 16}, or None if the teacher didn't give them.
     """
     query = question or f"{format} essay about {theme}"
     for use_theme in (True, False):
@@ -184,34 +207,57 @@ def find_model_essays(question, format, theme, band):
         if use_theme:
             conditions.append({"theme": {"$in": [theme, ""]}})
         file_ids = []
-        for chunk in vector_store.query(query, {"$and": conditions}, 20):
+        for chunk in vector_store.query(query, {"$and": conditions}, 40):
             file_id = chunk["metadata"]["file_id"]
             if file_id not in file_ids:
                 file_ids.append(file_id)
         if file_ids:
             break
 
-    essays = []
+    candidates = []
     with get_conn() as conn:
-        for file_id in file_ids[:MAX_MODEL_ESSAYS]:
+        for file_id in file_ids:
             row = conn.execute(
-                "SELECT filename, stored_path FROM library_files WHERE id = ?", (file_id,)
+                """SELECT filename, stored_path, content_mark, language_mark
+                   FROM library_files WHERE id = ?""",
+                (file_id,),
             ).fetchone()
             if row:
-                text = extract_text(row["stored_path"]).strip()[:MODEL_ESSAY_CHAR_LIMIT]
-                essays.append({"file_id": file_id, "filename": row["filename"], "text": text})
+                has_marks = row["content_mark"] is not None and row["language_mark"] is not None
+                candidates.append({
+                    "file_id": file_id, "filename": row["filename"], "path": row["stored_path"],
+                    "marks": {"Content": row["content_mark"], "Language": row["language_mark"]}
+                    if has_marks else None,
+                })
+
+    essays = []
+    for e in _spread(candidates):
+        text = extract_text(e.pop("path")).strip()[:MODEL_ESSAY_CHAR_LIMIT]
+        essays.append({**e, "text": text})
     return essays
+
+
+def _marks_text(marks):
+    if not marks:
+        return "teacher's marks not given"
+    parts = [f"{c} {marks[c]}/{m}" for c, m in MODEL_ESSAY_MAX.items()]
+    total = sum(marks.values())
+    return f"teacher's marks: {', '.join(parts)}, total {total}/{sum(MODEL_ESSAY_MAX.values())}"
 
 
 def _model_essays_text(model_essays):
     if not model_essays:
         return ""
     blocks = [
-        f"[Model essay {i}: {e['filename']}]\n{e['text']}" for i, e in enumerate(model_essays, 1)
+        f"[Model essay {i}: {e['filename']} ({_marks_text(e['marks'])})]\n{e['text']}"
+        for i, e in enumerate(model_essays, 1)
     ]
     return (
-        "\nModel essays from the teacher's library, written for this kind of task. Use them only as "
-        "reference examples of the expected standard; do NOT mark them.\n\n"
+        "\nModel essays from the teacher's library, written for this kind of task and marked by "
+        "the teacher. Use them to calibrate your marks: compare the student's essay with them "
+        "criterion by criterion, and give marks close to a model essay's marks where the quality "
+        "is similar, higher where it is clearly better, and lower where it is clearly weaker. "
+        "Do NOT mark the model essays themselves.\n\n"
         + "\n\n---\n\n".join(blocks)
         + "\n"
     )
@@ -359,7 +405,10 @@ def mark_essay(essay, bands, question, format, theme, band, focus, checklist, us
     return {
         "scores": scores,
         **feedback,
-        "model_essays": [{"file_id": e["file_id"], "filename": e["filename"]} for e in model_essays],
+        "model_essays": [
+            {"file_id": e["file_id"], "filename": e["filename"], "marks": e["marks"]}
+            for e in model_essays
+        ],
         "model_name": MODEL,
         "prompt_version": PROMPT_VERSION,
         "latency_ms": int((time.monotonic() - started) * 1000),

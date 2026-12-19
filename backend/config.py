@@ -27,6 +27,9 @@ ESSAY_EXTENSIONS = {".pdf"}
 # best-performing condition (A-D) once the marking experiment has been run.
 DEFAULT_USE_CHECKLIST = True
 DEFAULT_USE_MODEL_ESSAYS = True
+# A teacher gives each model essay its marks when uploading it, so marking knows
+# how good each anchor is. Maximum mark per criterion, as in the school rubrics.
+MODEL_ESSAY_MAX = {"Content": 10, "Language": 20}
 # Fixed list the AI picks up to 3 weakness tags from, so analytics can count them
 WEAKNESS_TAGS = [
     "Task fulfilment",

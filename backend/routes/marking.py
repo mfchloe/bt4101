@@ -242,10 +242,18 @@ def essay_json(conn, submission_id):
         (submission_id,),
     ).fetchall()
     model_essay_ids = json.loads(run["model_essay_ids"] or "[]")
+    # Marks as they are now in the library (the teacher may have changed them since)
     model_essays = [
-        row["filename"]
+        {
+            "name": row["filename"],
+            "marks": {"Content": row["content_mark"], "Language": row["language_mark"]}
+            if row["content_mark"] is not None and row["language_mark"] is not None else None,
+        }
         for file_id in model_essay_ids
-        for row in conn.execute("SELECT filename FROM library_files WHERE id = ?", (file_id,))
+        for row in conn.execute(
+            "SELECT filename, content_mark, language_mark FROM library_files WHERE id = ?",
+            (file_id,),
+        )
     ]
     return {
         "id": submission["id"],

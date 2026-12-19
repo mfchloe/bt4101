@@ -15,9 +15,10 @@ import {
 import UploadFileModal from "../components/UploadFileModal";
 import RubricEditor from "../components/RubricEditor";
 import FilePreview from "../components/FilePreview";
+import ModelEssayMarksModal from "../components/ModelEssayMarksModal";
 import PageHeader from "../components/PageHeader";
 import { API_URL } from "../api";
-import { FORMATS, SBB_LEVELS, THEMES } from "../options";
+import { FORMATS, SBB_LEVELS, THEMES, modelEssayMarks } from "../options";
 import { exportBatchZip } from "../components/essay-marking/exportFeedback";
 
 // Each folder shows the files of one document type
@@ -75,6 +76,7 @@ export default function FileLibrary({ folder, onFolderChange, onOpenBatch }) {
   const [showUpload, setShowUpload] = useState(false);
   const [rubricFile, setRubricFile] = useState(null); // rubric open in the band editor
   const [previewFile, setPreviewFile] = useState(null); // file open in the preview
+  const [marksFile, setMarksFile] = useState(null); // model essay whose marks are being edited
 
   const loadFiles = () => fetchFiles().then(setFiles);
 
@@ -344,6 +346,23 @@ export default function FileLibrary({ folder, onFolderChange, onOpenBatch }) {
                     {tag}
                   </span>
                 ))}
+                {file.doc_type === "Model essay" && (
+                  <button
+                    onClick={() => setMarksFile(file)}
+                    title={
+                      modelEssayMarks(file.content_mark, file.language_mark)
+                        ? "Change the teacher's marks"
+                        : "Marking can't tell how good this essay is until it has marks"
+                    }
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      modelEssayMarks(file.content_mark, file.language_mark)
+                        ? "bg-teal-50 text-teal-700 hover:bg-teal-100"
+                        : "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                    }`}
+                  >
+                    {modelEssayMarks(file.content_mark, file.language_mark) ?? "Add marks"}
+                  </button>
+                )}
                 {file.doc_type === "Rubric" && (
                   <button
                     onClick={() => setRubricFile(file)}
@@ -374,6 +393,14 @@ export default function FileLibrary({ folder, onFolderChange, onOpenBatch }) {
 
       {previewFile && (
         <FilePreview file={previewFile} onClose={() => setPreviewFile(null)} />
+      )}
+
+      {marksFile && (
+        <ModelEssayMarksModal
+          file={marksFile}
+          onClose={() => setMarksFile(null)}
+          onSaved={loadFiles}
+        />
       )}
 
       {rubricFile && (

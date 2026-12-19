@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { FileText, FileUp, Loader2, X } from "lucide-react";
 import { API_URL } from "../api";
-import { FORMATS, SBB_LEVELS, THEMES } from "../options";
+import { FORMATS, SBB_LEVELS, THEMES, validMarks } from "../options";
+import ModelEssayMarksInput from "./ModelEssayMarksInput";
 
 const DOC_TYPES = ["Model essay", "Rubric", "Lesson notes", "Marked essay"];
 
@@ -12,6 +13,9 @@ export default function UploadFileModal({ onClose, onUpload }) {
   const [theme, setTheme] = useState("");
   const [format, setFormat] = useState("");
   const [file, setFile] = useState(null);
+  const [marks, setMarks] = useState({ Content: "", Language: "" });
+  const isModelEssay = docType === "Model essay";
+  const canUpload = file && (!isModelEssay || validMarks(marks));
   const [uploading, setUploading] = useState(false);
 
   const handleFileChange = (event) => {
@@ -38,6 +42,10 @@ export default function UploadFileModal({ onClose, onUpload }) {
       formData.append("sbb", sbb);
       formData.append("theme", theme);
       formData.append("format", format);
+      if (isModelEssay) {
+        formData.append("contentMark", marks.Content);
+        formData.append("languageMark", marks.Language);
+      }
 
       const response = await fetch(`${API_URL}/api/library/upload`, {
         method: "POST",
@@ -71,7 +79,7 @@ export default function UploadFileModal({ onClose, onUpload }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-5 flex items-start justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Upload file</h2>
@@ -140,6 +148,8 @@ export default function UploadFileModal({ onClose, onUpload }) {
             </select>
           </div>
 
+          {isModelEssay && <ModelEssayMarksInput marks={marks} onChange={setMarks} />}
+
           <div>
             <label className={label}>SBB {optional}</label>
             <select value={sbb} onChange={(e) => setSbb(e.target.value)} className={field}>
@@ -183,7 +193,10 @@ export default function UploadFileModal({ onClose, onUpload }) {
 
           <button
             onClick={handleUpload}
-            disabled={!file || uploading}
+            disabled={!canUpload || uploading}
+            title={
+              file && !canUpload ? "Enter the model essay's Content and Language marks" : undefined
+            }
             className="flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {uploading && <Loader2 size={14} className="animate-spin" />}
